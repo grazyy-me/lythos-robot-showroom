@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lythos robot showroom</title>
+<meta name="claude:search" content="A dark, single-page 3D showroom for Lythos, a tall battle-worn yellow combat robot. Visitors drag to spin the robot and scroll to move the camera around it, through sections on its armour, its size, its glowing eyes, armour colours and a design sheet of measurements. It resembles a game or toy launch page with a live 3D model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b0c0f;--ink:#ecebe7;--dim:#9c9a94;--acc:#f2b10c;--line:#ffffff1f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Saira Condensed",Saira,sans-serif;font-weight:800;line-height:1.02;margin:0 0 .35em}
+h2{font-size:clamp(34px,5vw,52px)}
+p{margin:0 0 1em;max-width:34em;color:#d6d4ce}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;z-index:0;touch-action:pan-y;cursor:grab}
+#stage.drag{cursor:grabbing}
+#load{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg);transition:opacity .6s}
+#load.done{opacity:0;pointer-events:none}
+#load div{width:min(320px,70vw);text-align:center;font-family:"Saira Condensed";font-size:20px;letter-spacing:.02em}
+#load i{display:block;height:3px;background:var(--line);margin-top:12px}
+#load b{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+header{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;gap:20px;padding:14px clamp(16px,4vw,40px);background:linear-gradient(#0b0c0fe6,#0b0c0f00)}
+.mark{font-family:"Saira Condensed";font-weight:800;font-size:24px;text-decoration:none;color:var(--ink)}
+.mark span{color:var(--acc)}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav a{color:var(--dim);text-decoration:none;font-size:14px;padding:10px 10px;white-space:nowrap}
+nav a:hover,nav a.on{color:var(--ink)}
+nav a.on{box-shadow:inset 0 -2px var(--acc)}
+@media(max-width:620px){nav a:not(.on){display:none}}
+</style>
+<canvas id="stage" aria-label="3D model of the robot. Drag sideways to turn it."></canvas>
+<style>
+#acts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:4;display:flex;gap:8px;padding:6px;background:#0b0c0fcc;border:1px solid #ffffff26;backdrop-filter:blur(6px);opacity:0;transition:opacity .4s}
+#acts.on{opacity:1}
+#acts button{min-height:44px;padding:0 20px;border:1px solid #ffffff40;background:#ffffff0d;font-family:"Saira Condensed";font-size:19px;font-weight:600;letter-spacing:.02em}
+#acts button:hover{border-color:var(--acc)}
+#acts button.go{background:var(--acc);border-color:var(--acc);color:#140800}
+#acts button:disabled{opacity:.45;cursor:default}
+#acts button.go:disabled{opacity:1}
+@media(max-width:760px){#acts{bottom:auto;top:62px}}
+</style>
+<div id="acts" role="group" aria-label="Robot actions"><button id="a-wave">Wave</button><button id="a-fire">Fire</button><button id="a-both">Wave, then fire</button></div>
+<div id="load" role="status"><div>Powering up the robot… <span id="pct">0%</span><i><b id="bar"></b></i></div></div>
+<header>
+  <a class="mark" href="#top">LYTHOS<span>.</span></a>
+  <nav id="nav">
+    <a href="#armour">Armour</a><a href="#scale">Scale</a><a href="#eyes">Eyes</a><a href="#paint">Paint</a><a href="#specs">Sheet</a>
+  </nav>
+</header>
+
+<style>
+main{position:relative;z-index:1;pointer-events:none}
+.sec{min-height:100vh;display:flex;align-items:center;padding:90px clamp(16px,5vw,72px) 60px}
+.sec>div{pointer-events:auto;width:min(480px,100%);text-shadow:0 1px 16px #000}
+.sec.r{justify-content:flex-end}
+.big{display:flex;flex-wrap:wrap;gap:12px 32px;margin:18px 0 8px}
+.big b{display:block;font-family:"Saira Condensed";font-size:clamp(40px,6vw,60px);line-height:1;color:var(--ink)}
+.big b em{font-style:normal;color:var(--acc)}
+.big span{font-size:14px;color:var(--dim)}
+.note{font-size:13px;color:var(--dim)}
+.split{display:grid;gap:10px;margin:20px 0}
+.split div{display:grid;grid-template-columns:110px minmax(0,1fr) 44px;align-items:center;gap:10px;font-size:14px}
+.split i{height:10px;background:var(--line)}
+.split i b{display:block;height:100%}
+.split strong{text-align:right;font-family:"Saira Condensed";font-size:20px}
+@media(max-width:760px){
+ .sec{align-items:flex-end;padding-bottom:40px}
+ .sec.r{justify-content:flex-start}
+ .sec>div{background:linear-gradient(#0b0c0f00,#0b0c0fdd 18%,#0b0c0f);padding:40px 0 0;margin:0 -4px}
+}
+</style>
+<main>
+<section class="sec" id="top" style="align-items:flex-end;justify-content:center;text-align:center">
+  <div style="width:min(720px,100%);padding-bottom:4vh">
+    <h1 style="font-size:clamp(52px,8vw,104px)">Lythos</h1>
+    <p style="margin-inline:auto">A heavy combat frame in battle-worn yellow, standing 5.6 metres tall. Every scratch and chip on its armour tells you where it has been.</p>
+    <p class="note">Drag the robot to turn it · Scroll to walk around it</p>
+  </div>
+</section>
+
+<section class="sec l" id="armour">
+  <div>
+    <h2>Armour bolted over a bare frame</h2>
+    <p>Yellow plates guard the chest, shoulders, arms and legs. Between them the dark machine shows through: joints, pistons and cables, all built as separate parts.</p>
+    <div class="split" id="split"></div>
+    <p class="note">523 separate parts in total.</p>
+  </div>
+</section>
+
+<section class="sec r" id="scale">
+  <div>
+    <h2>5.6 metres of machine</h2>
+    <p>Stood next to a person, Lythos is more than three times taller. The shoulders alone are wider than a car.</p>
+    <div class="big">
+      <div><b>5.62<em> m</em></b><span>Height</span></div>
+      <div><b>2.83<em> m</em></b><span>Shoulder span</span></div>
+    </div>
+    <p class="note">2.2 m front to back, standing.</p>
+  </div>
+</section>
+
+<section class="sec l" id="eyes">
+  <div>
+    <h2>Eyes behind the visor</h2>
+    <p>A glowing core sits behind the faceplate, so the eyes shine out through narrow slits instead of sitting on the surface.</p>
+    <div class="big">
+      <div><b>0.95<em> m</em></b><span>Head, chin to crest</span></div>
+    </div>
+    <p class="note">Switch the glow off in the next section.</p>
+  </div>
+</section>
+
+<style>
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 10px}
+.sw button{width:46px;height:46px;border-radius:50%;border:2px solid #ffffff33;background:var(--c);padding:0}
+.sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{min-height:44px;padding:0 18px;border:1px solid #ffffff40;background:#ffffff0d}
+.btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#140800}
+#cname{font-family:"Saira Condensed";font-size:22px}
+</style>
+<section class="sec r" id="paint">
+  <div>
+    <h2>Repaint the armour</h2>
+    <p>Pick a colour for the plates. The battle scars and the dark frame stay.</p>
+    <div class="sw" id="sw" role="group" aria-label="Armour colours"></div>
+    <div id="cname">Battle yellow</div>
+    <div class="row">
+      <button class="btn" id="lights" aria-pressed="true">Eyes off</button>
+      <button class="btn" id="spin" aria-pressed="false">Turntable</button>
+      <button class="btn" id="reset">Reset view</button>
+    </div>
+  </div>
+</section>
+
+<style>
+#specs{display:block;min-height:auto;padding-top:120px}
+#specs>div{width:min(1080px,100%);margin:0 auto;background:#0b0c0fe8;padding:clamp(20px,4vw,48px);backdrop-filter:blur(6px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 48px;margin-top:16px}
+.grid h3{font-family:"Saira Condensed";font-size:22px;margin:22px 0 4px;color:var(--acc);font-weight:600}
+.grid dl{margin:0}
+.grid dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.grid dt{color:var(--dim)}
+.grid dd{margin:0;text-align:right;font-weight:500}
+footer{position:relative;z-index:1;padding:40px clamp(16px,5vw,72px) 60px;background:var(--bg);font-size:13px;color:var(--dim)}
+footer p{color:var(--dim);max-width:60em}
+footer a{color:var(--ink)}
+</style>
+<section class="sec" id="specs">
+  <div>
+    <h2>Design sheet</h2>
+    <p class="note">A fictional robot: these are the 3D model's own measurements and build details.</p>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+</main>
+<footer>
+  <p>Lythos 3D model by Megalord, a free model on <a href="https://www.cgtrader.com/">CGTrader</a>. The battle-worn paint, lighting and this page are a fan presentation, not the original author's look.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+{
+// ---------- content ----------
+const parts=[['Armour plates',96,'#f2b10c'],['Exposed mechanics',121,'#8a8d93'],['Inner frame',305,'#3a3c41']];
+document.getElementById('split').innerHTML=parts.map(([k,v,c])=>`<div><span>${k}</span><i><b style="width:${v/305*100}%;background:${c}"></b></i><strong>${v}</strong></div>`).join('');
+const specs=[
+ ['Dimensions',[['Height','5,620 mm'],['Shoulder span','2,830 mm'],['Depth','2,200 mm'],['Head','950 mm tall']]],
+ ['Build',[['Separate parts','523'],['Armour plates','96'],['Exposed mechanics','121'],['Inner frame parts','305']]],
+ ['Finish',[['Armour','Worn yellow paint, chipped and scratched'],['Mechanics','Gunmetal'],['Frame','Dark metal'],['Eyes','Yellow glow behind the visor']]],
+ ['Model',[['Original','About 1.1 million faces'],['This page','About 246,000 triangles'],['Created by','Megalord (CGTrader)']]],
+];
+document.getElementById('grid').innerHTML=specs.map(([h,rows])=>`<div><h3>${h}</h3><dl>${rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`).join('');
+const paints=[['Battle yellow','#c98a00'],['Hazard orange','#ff5a12'],['Arctic white','#e8e6df'],['Olive drab','#5d6532'],['Crimson','#9c0f16'],['Cobalt','#1d4fb8']];
+const sw=document.getElementById('sw');
+sw.innerHTML=paints.map(([n,c],i)=>`<button style="--c:${c}" aria-label="${n}" aria-pressed="${i===0}" data-i="${i}"></button>`).join('');
+
+// ---------- 3D ----------
+THREE.ColorManagement.legacyMode=false;
+const canvas=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#0b0c0f');
+scene.fog=new THREE.Fog('#0b0c0f',11,26);
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(32,1,0.1,100);
+
+const fc=document.createElement('canvas');fc.width=fc.height=512;
+const g=fc.getContext('2d');const gr=g.createRadialGradient(256,256,0,256,256,256);
+gr.addColorStop(0,'#2a2a2e');gr.addColorStop(.45,'#141518');gr.addColorStop(1,'#0b0c0f');
+g.fillStyle=gr;g.fillRect(0,0,512,512);
+const floorTex=new THREE.CanvasTexture(fc);floorTex.encoding=THREE.sRGBEncoding;
+const floor=new THREE.Mesh(new THREE.CircleGeometry(40,64),new THREE.MeshStandardMaterial({map:floorTex,color:'#3c3c3c',roughness:.55,metalness:0,envMapIntensity:.25}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.RingGeometry(2.3,2.33,128),new THREE.MeshBasicMaterial({color:'#f2b10c'}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.002;scene.add(ring);
+
+const sun=new THREE.DirectionalLight('#ffffff',1.35);
+sun.position.set(3,9,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-3,right:3,top:4,bottom:-3,near:1,far:20});sun.shadow.bias=-0.0004;
+const rim=new THREE.DirectionalLight('#ffe2b8',1.1);rim.position.set(-4,5,-6);
+scene.add(sun,rim,new THREE.HemisphereLight('#bcc4d0','#0b0c0f',.4));
+
+const bot=new THREE.Group();scene.add(bot);
+let root=null,paintMat=null,eyeMat=null;const rig={};
+
+// worn paint: chips, fine flecks and scratches drawn in the shader from the robot's own coordinates
+const NOISE=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s/.96875;}
+`;
+function wornPaint(color){
+  const m=new THREE.MeshPhysicalMaterial({name:'worn-paint',color,roughness:.42,metalness:0,clearcoat:.25,clearcoatRoughness:.35,envMapIntensity:.6});
+  m.userData.uInv={value:new THREE.Matrix4()};
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uInv=m.userData.uInv;
+    sh.vertexShader='varying vec3 vW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader='uniform mat4 uInv;varying vec3 vW;float gWear;\n'+NOISE+sh.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 p=(uInv*vec4(vW,1.)).xyz;
+        float lo=fbm(p*.7)-.5;
+        float chips=smoothstep(.74,.75,fbm(p*5.)+lo*.2);
+        float fine=smoothstep(.77,.78,fbm(p*26.)+lo*.2);
+        float scr=smoothstep(.78,.79,fbm(vec3(p.x*40.,p.y*4.,p.z*40.)));
+        gWear=max(max(chips,fine),scr);
+        vec3 base=mix(diffuseColor.rgb,vec3(.025,.023,.022),gWear);
+        float grime=clamp((1.2-p.y)/1.2,0.,1.)*.35*fbm(p*3.);
+        diffuseColor.rgb=mix(base,vec3(.22,.18,.13),grime);`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.42,.75,gWear);');
+  };
+  return m;
+}
+
+const onBot=gltf=>{
+  root=gltf.scene;
+  root.scale.setScalar(.5);                       // shown at half size so it fits the same stage as the cars
+  root.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(root),c=box.getCenter(new THREE.Vector3());
+  root.position.set(-c.x,-box.min.y,-c.z);
+  bot.add(root);root.updateMatrixWorld(true);
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=true;o.receiveShadow=true;
+    const n=o.material.name||'';
+    if(n==='MAT_Paint_Yellow_Worn'){paintMat=wornPaint(paints[0][1]);o.material=paintMat;}
+    else if(n==='MAT_Emissive_Yellow'){eyeMat=o.material;eyeMat.emissive=new THREE.Color('#ffb20f');eyeMat.emissiveIntensity=3;o.castShadow=false;}
+    else if(n==='MAT_Metal_Gun'){o.material.color.set('#2a2c30');o.material.metalness=.75;o.material.roughness=.38;}
+    else if(n==='MAT_Metal_Dark'){o.material.color.set('#0d0e10');o.material.metalness=.6;o.material.roughness=.45;}
+  });
+  rig.shR=root.getObjectByName('ArmR_Shoulder');rig.elR=root.getObjectByName('ArmR_Elbow');
+  rig.shL=root.getObjectByName('ArmL_Shoulder');rig.elL=root.getObjectByName('ArmL_Elbow');
+  rig.head=root.getObjectByName('Head_Pivot');rig.muz=root.getObjectByName('ArmL_Muzzle');
+  document.getElementById('load').classList.add('done');document.getElementById('acts').classList.add('on');
+};
+const loader=new THREE.GLTFLoader();
+const pct=document.getElementById('pct'),bar=document.getElementById('bar');
+const fail=err=>{pct.textContent='— the 3D model could not load. Open this page through a web server.';console.error(err);};
+(async()=>{
+  try{
+    // the model ships as base64 inside lythos-model.js; read it with progress, then decode
+    const res=await fetch('lythos-model.js');const total=+res.headers.get('Content-Length')||5746083;
+    const rd=res.body.getReader();const chunks=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;
+      const p=Math.min(99,Math.round(got/total*100));pct.textContent=p+'%';bar.style.width=p+'%';}
+    const txt=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+    const b64=txt.slice(txt.indexOf('"')+1,txt.lastIndexOf('"'));
+    const bin=atob(b64),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+    loader.parse(buf.buffer,'',onBot,fail);
+  }catch(e){fail(e);}
+})();
+
+// ---------- drag to turn ----------
+let yaw=0,vel=0,dragging=false,lastX=0,spin=false;
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;vel=0;canvas.classList.add('drag');canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX;lastX=e.clientX;vel=dx*.006;yaw+=vel;});
+const end=()=>{dragging=false;canvas.classList.remove('drag');};
+canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+
+// ---------- controls ----------
+sw.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const [n,c]=paints[b.dataset.i];
+  sw.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('cname').textContent=n;
+  if(paintMat)paintMat.color.set(c);});
+const lightsBtn=document.getElementById('lights');
+lightsBtn.addEventListener('click',()=>{const on=lightsBtn.getAttribute('aria-pressed')!=='true';lightsBtn.setAttribute('aria-pressed',on);lightsBtn.textContent=on?'Eyes off':'Eyes on';
+  if(eyeMat)eyeMat.emissiveIntensity=on?3:0;});
+const spinBtn=document.getElementById('spin');
+spinBtn.addEventListener('click',()=>{spin=!spin;spinBtn.setAttribute('aria-pressed',spin);});
+document.getElementById('reset').addEventListener('click',()=>{yaw=0;vel=0;spin=false;spinBtn.setAttribute('aria-pressed',false);});
+
+// ---------- actions: wave and fire ----------
+// each joint eases toward a target rotation; actions set the targets over time
+const J=['shR','elR','shL','elL','head'];
+const tgt={},cur={};J.forEach(j=>{tgt[j]={x:0,y:0,z:0};cur[j]={x:0,y:0,z:0};});
+const TW=1.45;   // palm-to-screen twist for the waving hand
+const armAxisR=new THREE.Vector3(-.2246,-1.089,.155).normalize(),qTw=new THREE.Quaternion(),eTmp=new THREE.Euler();let twist=0,twistTgt=0;
+let action=null,queue=[];
+const btns=['a-wave','a-fire','a-both'].map(id=>document.getElementById(id));
+function play(list){if(action)return;queue=list.slice();next();}
+function next(){action=queue.length?{type:queue.shift(),t:0,shots:0}:null;if(action)action.face=faceFor(action.type);btns.forEach(b=>{b.disabled=!!action;b.classList.toggle('go',false);});
+  if(action)document.getElementById(action.type==='wave'?'a-wave':'a-fire').classList.add('go');}
+btns[0].addEventListener('click',()=>play(['wave']));
+btns[1].addEventListener('click',()=>play(['fire']));
+btns[2].addEventListener('click',()=>play(['wave','fire']));
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
+// wave: face the viewer. fire: stand side-on so the bullets cross the screen from right to left
+let turn=0,turnTgt=0;const camDir=new THREE.Vector3();
+function faceFor(type){
+  camera.getWorldDirection(camDir);camDir.y=0;camDir.normalize();
+  let want=type==='wave'?Math.atan2(-camDir.x,-camDir.z):Math.atan2(camDir.z,-camDir.x);
+  let d=want-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));return d;
+}
+
+// effects pool
+const fx=new THREE.Group();scene.add(fx);
+const glowMat=c=>new THREE.MeshBasicMaterial({color:c,toneMapped:false,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+const bulletGeo=new THREE.CapsuleGeometry(.034,.22,4,8),trailGeo=new THREE.CylinderGeometry(.008,.026,1,8,1,true);trailGeo.translate(0,-.5,0);
+const flashGeo=new THREE.ConeGeometry(.09,.32,10,1,true);flashGeo.translate(0,.16,0);
+const shellGeo=new THREE.CylinderGeometry(.012,.012,.05,8),shellMat=new THREE.MeshStandardMaterial({color:'#b08a3a',metalness:1,roughness:.3});
+const sparkGeo=new THREE.SphereGeometry(.012,6,4);
+const muzzleLight=new THREE.PointLight('#ffb347',0,4,2);scene.add(muzzleLight);
+const live=[];
+const UP=new THREE.Vector3(0,1,0),mw=new THREE.Vector3(),ew=new THREE.Vector3(),dirV=new THREE.Vector3();
+function fire(){
+  rig.muz.getWorldPosition(mw);rig.elL.getWorldPosition(ew);dirV.subVectors(mw,ew).normalize();
+  const q=new THREE.Quaternion().setFromUnitVectors(UP,dirV);
+  const b=new THREE.Mesh(bulletGeo,glowMat('#ffd36b'));b.position.copy(mw).addScaledVector(dirV,.08);b.quaternion.copy(q);
+  const tr=new THREE.Mesh(trailGeo,glowMat('#ff8a1f'));tr.material.opacity=.7;b.add(tr);tr.scale.y=.1;
+  fx.add(b);live.push({o:b,kind:'bullet',v:dirV.clone().multiplyScalar(13),life:.11+Math.random()*.06,tr});
+  const f=new THREE.Mesh(flashGeo,glowMat('#ffcc55'));f.position.copy(mw);f.quaternion.copy(q);f.rotateY(Math.random()*6);
+  fx.add(f);live.push({o:f,kind:'flash',life:.1,max:.1});
+  muzzleLight.position.copy(mw);muzzleLight.intensity=9;
+  const sh=new THREE.Mesh(shellGeo,shellMat);sh.position.copy(ew).lerp(mw,.55);
+  const side=new THREE.Vector3().crossVectors(dirV,UP).normalize();
+  fx.add(sh);live.push({o:sh,kind:'shell',v:side.multiplyScalar(1.4+Math.random()).add(new THREE.Vector3(0,2.2+Math.random(),0)),spin:new THREE.Vector3(Math.random()*20,Math.random()*20,0),life:2.2});
+  cur.shL.x+=.16;cur.elL.z-=.08;   // recoil kick, eased back by the joint
+}
+// explosion: white-hot core, expanding fireball, flash of light, shockwave ring, smoke and a shower of big sparks
+const coreGeo=new THREE.SphereGeometry(1,20,14),ringGeo=new THREE.RingGeometry(.85,1,48),streakGeo=new THREE.CylinderGeometry(.012,.004,1,6);streakGeo.translate(0,-.5,0);
+const smokeMat=()=>new THREE.MeshStandardMaterial({color:'#4a4744',roughness:1,transparent:true,opacity:.55,depthWrite:false});
+const boomLights=[0,1,2].map(()=>{const l=new THREE.PointLight('#ff9a3c',0,7,2);scene.add(l);return l;});let boomIdx=0;
+function explode(at,dir){
+  const core=new THREE.Mesh(coreGeo,glowMat('#fff3c4'));core.position.copy(at);core.scale.setScalar(.05);
+  fx.add(core);live.push({o:core,kind:'grow',life:.16,max:.16,to:.28});
+  const ball=new THREE.Mesh(coreGeo,glowMat('#ff7a1a'));ball.position.copy(at);ball.scale.setScalar(.08);
+  fx.add(ball);live.push({o:ball,kind:'grow',life:.42,max:.42,to:.62});
+  const ring=new THREE.Mesh(ringGeo,glowMat('#ffd27a'));ring.position.copy(at);ring.lookAt(camera.position);ring.scale.setScalar(.05);
+  fx.add(ring);live.push({o:ring,kind:'grow',life:.32,max:.32,to:1.1});
+  for(let i=0;i<5;i++){const sm=new THREE.Mesh(coreGeo,smokeMat());sm.position.copy(at).add(new THREE.Vector3((Math.random()-.5)*.25,(Math.random()-.2)*.2,(Math.random()-.5)*.25));
+    sm.scale.setScalar(.06);fx.add(sm);live.push({o:sm,kind:'smoke',life:1.3+Math.random()*.6,max:1.9,to:.32+Math.random()*.2,v:new THREE.Vector3((Math.random()-.5)*.4,.5+Math.random()*.4,(Math.random()-.5)*.4)});}
+  for(let i=0;i<34;i++){
+    const v=new THREE.Vector3(Math.random()-.5,Math.random()-.25,Math.random()-.5).normalize().multiplyScalar(4+Math.random()*6).addScaledVector(dir,2.5);
+    const st=new THREE.Mesh(streakGeo,glowMat(Math.random()<.5?'#ffe08a':'#ff9a2e'));st.position.copy(at);
+    fx.add(st);live.push({o:st,kind:'streak',v,life:.55+Math.random()*.55,max:1.1,w:1.4+Math.random()*1.8});}
+  const l=boomLights[boomIdx++%3];l.position.copy(at);l.intensity=26;
+}
+function sparks(at){
+  for(let i=0;i<10;i++){const s=new THREE.Mesh(sparkGeo,glowMat('#ffb030'));s.position.copy(at);
+    fx.add(s);live.push({o:s,kind:'spark',v:new THREE.Vector3((Math.random()-.5)*4,Math.random()*3.5,(Math.random()-.5)*4),life:.5+Math.random()*.3});}
+}
+function stepFx(dt){
+  muzzleLight.intensity*=Math.pow(.0001,dt);boomLights.forEach(l=>l.intensity*=Math.pow(.003,dt));
+  for(let i=live.length-1;i>=0;i--){const p=live[i];p.life-=dt;
+    if(p.kind==='bullet'){p.o.position.addScaledVector(p.v,dt);p.tr.scale.y=Math.min(1.4,p.tr.scale.y+dt*6);
+      if(p.o.position.y<.02){sparks(p.o.position.clone().setY(.02));p.hitFloor=true;p.life=0;}}
+    else if(p.kind==='flash'){p.o.scale.setScalar(.6+1.2*Math.random());p.o.material.opacity=Math.max(0,p.life/p.max);}
+    else if(p.kind==='shell'){p.v.y-=9.8*dt;p.o.position.addScaledVector(p.v,dt);p.o.rotation.x+=p.spin.x*dt;p.o.rotation.y+=p.spin.y*dt;
+      if(p.o.position.y<.012&&p.v.y<0){p.o.position.y=.012;p.v.y*=-.35;p.v.x*=.6;p.v.z*=.6;p.spin.multiplyScalar(.5);}}
+    else if(p.kind==='grow'){const f=1-p.life/p.max;p.o.scale.setScalar(.05+(p.to-.05)*(1-Math.pow(1-f,3)));p.o.material.opacity=Math.max(0,1-f*f);}
+    else if(p.kind==='smoke'){const f=1-p.life/p.max;p.o.position.addScaledVector(p.v,dt);p.o.scale.setScalar(.06+(p.to-.06)*Math.min(1,f*1.6));p.o.material.opacity=.55*Math.max(0,1-f);}
+    else if(p.kind==='streak'){p.v.y-=9.8*dt;p.v.multiplyScalar(Math.pow(.35,dt));p.o.position.addScaledVector(p.v,dt);
+      const sp=p.v.length();p.o.quaternion.setFromUnitVectors(UP,dirV.copy(p.v).divideScalar(sp||1));
+      p.o.scale.set(p.w,Math.min(.55,sp*.045)*p.w,p.w);p.o.material.opacity=Math.max(0,Math.min(1,p.life*2.2));
+      if(p.o.position.y<.01&&p.v.y<0){p.o.position.y=.01;p.v.y*=-.3;p.v.x*=.5;p.v.z*=.5;}}
+    else if(p.kind==='spark'){p.v.y-=9.8*dt;p.o.position.addScaledVector(p.v,dt);p.o.material.opacity=Math.max(0,p.life*2);}
+    if(p.life<=0&&p.kind==='bullet'&&!p.hitFloor)explode(p.o.position.clone(),p.v.clone().normalize());
+    if(p.life<=0){fx.remove(p.o);p.o.traverse(o=>{if(o.material&&o.material!==shellMat)o.material.dispose();});live.splice(i,1);}
+  }
+}
+function stepRig(dt,time){
+  if(!rig.shR)return;
+  J.forEach(j=>{tgt[j].x=0;tgt[j].y=0;tgt[j].z=0;});twistTgt=0;
+  if(!reduce){tgt.head.y=.22*Math.sin(time*.45);tgt.shR.z=.025*Math.sin(time*1.1);tgt.shL.z=-.025*Math.sin(time*1.1);}   // idle: look around, breathe
+  turnTgt=0;
+  if(action){
+    const a=action;a.t+=dt;const t=a.t;turnTgt=action.face;
+    if(a.type==='wave'){                           // right arm out to the side, forearm up, three waves
+      const up=ease(t/.6)*(1-ease((t-2.7)/.6));
+      tgt.shR.z=-1.2*up;tgt.shR.x=-.5*up;          // arm out to the side and a little forward
+      tgt.elR.z=(-1.55+(t>.6&&t<2.7?.36*Math.sin((t-.6)*Math.PI*2*1.5):0))*up;
+      twistTgt=TW*up;                               // turn the palm toward the screen
+      tgt.head.y=-.3*up;tgt.head.x=.08*up;
+      if(t>3.4)next();
+    }else{                                          // left arm aims forward and fires a burst
+      const up=ease((t-.3)/.5)*(1-ease((t-2.6)/.5));
+      tgt.shL.z=-.36*up;tgt.shL.x=-1.48*up;tgt.elL.z=0;tgt.head.y=.18*up;tgt.head.x=.12*up;
+      const times=[.95,1.12,1.29,1.46,1.63,1.8,1.97,2.14];
+      while(a.shots<times.length&&t>=times[a.shots]){fire();a.shots++;}
+      if(t>3.3)next();
+    }
+  }
+  turn+=(turnTgt-turn)*(1-Math.pow(.02,dt));
+  const k=1-Math.pow(.00002,dt);
+  twist+=(twistTgt-twist)*k;
+  J.forEach(j=>{const o=rig[j];if(!o)return;const c=cur[j],g=tgt[j];
+    c.x+=(g.x-c.x)*k;c.y+=(g.y-c.y)*k;c.z+=(g.z-c.z)*k;
+    o.quaternion.setFromEuler(eTmp.set(c.x,c.y,c.z));
+    if(j==='elR')o.quaternion.multiply(qTw.setFromAxisAngle(armAxisR,twist));});
+  // recoil kicks decay back into the pose
+}
+
+// ---------- scroll → camera ----------
+const stops=[
+ {p:[3.6,1.5,7.6],t:[0,1.47,0],x:0,y:.12},          // hero
+ {p:[-3.3,2.3,4.5],t:[0,1.85,0],x:-.2},             // armour, upper body
+ {p:[2.3,.25,3.1],t:[0,1.6,0],x:.2},                // scale, looking up from the feet
+ {p:[1.1,2.85,2.4],t:[0,2.72,0],x:-.18},            // eyes, head close-up
+ {p:[-3.1,1.4,4.3],t:[0,1.45,0],x:.26},             // paint
+ {p:[0,2.1,8.6],t:[0,1.35,0],x:0},                  // sheet, slow turntable
+].map(s=>({p:new THREE.Vector3(...s.p),t:new THREE.Vector3(...s.t),x:s.x,y:s.y||0}));
+const secs=[...document.querySelectorAll('main .sec')];
+const nav=[...document.querySelectorAll('#nav a')];
+function target(){
+  const y=scrollY+innerHeight*.5;let i=0;
+  for(let k=0;k<secs.length;k++){if(y>=secs[k].offsetTop)i=k;}
+  const s=secs[i],next=secs[i+1];
+  let f=0;if(next){f=(y-s.offsetTop)/(next.offsetTop-s.offsetTop);f=Math.min(1,Math.max(0,(f-.55)/.45));f=f*f*(3-2*f);}
+  nav.forEach((a,k)=>a.classList.toggle('on',k===(f>.5?i:i-1)));
+  return [i,Math.min(i+1,stops.length-1),f];
+}
+const curP=stops[0].p.clone(),curT=stops[0].t.clone();let curX=0,curY=0;
+const P=new THREE.Vector3(),T=new THREE.Vector3(),inv=new THREE.Matrix4();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<760?44:32;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  const [a,b,f]=target();
+  P.lerpVectors(stops[a].p,stops[b].p,f);T.lerpVectors(stops[a].t,stops[b].t,f);
+  const X=stops[a].x+(stops[b].x-stops[a].x)*f,Y=stops[a].y+(stops[b].y-stops[a].y)*f;
+  const k=reduce?1:1-Math.pow(.0015,dt);
+  curP.lerp(P,k);curT.lerp(T,k);curX+=(X-curX)*k;curY+=(Y-curY)*k;
+  const w=innerWidth,h=innerHeight,narrow=w<760;
+  camera.setViewOffset(w,h,narrow?0:curX*w,narrow?h*.2:curY*h,w,h);
+  camera.position.copy(curP);camera.lookAt(curT);
+  if(!dragging){vel*=Math.pow(.04,dt);yaw+=vel;if(spin||a===5)yaw+=dt*.25;}
+  bot.rotation.y=yaw+turn;bot.updateMatrixWorld(true);
+  if(eyeMat&&!reduce&&lightsBtn.getAttribute('aria-pressed')==='true')eyeMat.emissiveIntensity=2.6+.6*Math.sin(t*2.2);   // slow idle pulse
+  stepRig(dt,t);stepFx(dt);
+  if(paintMat&&root)paintMat.userData.uInv.value.copy(inv.copy(root.matrixWorld).invert());
+  renderer.render(scene,camera);
+});
+}
+</script>
+</body>
+</html>
